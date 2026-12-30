@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "architecture/_GeneralModuleFiles/sys_model.h"
 #include "architecture/messaging/messaging.h"
 #include "architecture/msgPayloadDefC/SCStatesMsgPayload.h"
 #include "architecture/utilities/bskLogging.h"
+#include "simulation/power/_GeneralModuleFiles/powerNodeBase.h"
 
 #include "LidarScanMsgPayload.h"
 #include "LidarTruthMsgPayload.h"
@@ -25,8 +25,11 @@
  *
  *  A return is as strong as its surface is reflective and square to the beam, and falls with
  *  distance squared. ``whiteRange`` is where a white surface met squarely is just detected.
+ *
+ *  It is a Basilisk power node. ``nodePowerOutMsg`` reports its draw to a battery, and
+ *  ``nodeStatusInMsg`` or ``powerStatus`` turns it off: it then draws nothing and does not scan.
  */
-class Lidar : public SysModel
+class Lidar : public PowerNodeBase
 {
 public:
     Lidar();
@@ -55,7 +58,9 @@ public:
     double minRange;          //!< [m] nearest distance measured
     double rangeNoiseStd;     //!< [m] range noise at any distance
     double rangeNoiseRatio;   //!< [-] range noise per distance, combined with rangeNoiseStd
+    double rangeBias;         //!< [m] offset of every range
     double intensityNoise;    //!< [-] relative noise of a return's strength
+    double powerDraw;         //!< [W] draw while on
     bool lost;                //!< whether the instrument is blind: scans go on without returns
 
     Message<LidarScanMsgPayload> scanOutMsg;   //!< what the instrument reports
@@ -64,6 +69,7 @@ public:
     BSKLogger bskLogger; //!< Basilisk's logger
 
 private:
+    void evaluatePowerModel(PowerNodeUsageMsgPayload* usage) override;
     double normal();
     uint64_t periodNanos() const;
 

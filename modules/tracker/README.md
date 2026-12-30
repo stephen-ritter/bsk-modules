@@ -9,6 +9,8 @@ It reads the scan and the carrier's own navigation, and never the target's true 
 - `statusOutMsg`: on while the estimate is fit to steer on. It goes off while the speed is not
   yet settled, when two scans running disagree with the estimate and once it is older than `maxCoast`.
 
+Three scans running that show the shape clearly somewhere else start the estimate over there.
+
 How it works:
 
 1. A scan's returns are split into objects with at least `objectGap` between them.

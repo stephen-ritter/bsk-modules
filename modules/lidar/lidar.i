@@ -22,10 +22,15 @@ from Basilisk.architecture.swig_common_model import *
 %include "LidarTruthMsgPayload.h"
 %include "architecture/msgPayloadDefC/SCStatesMsgPayload.h"
 struct SCStatesMsg_C;
+%include "architecture/msgPayloadDefC/PowerNodeUsageMsgPayload.h"
+struct PowerNodeUsageMsg_C;
+%include "architecture/msgPayloadDefC/DeviceStatusMsgPayload.h"
+struct DeviceStatusMsg_C;
 
 %ignore ScenePose;
 %ignore SceneScan;
 %ignore SceneClient;
+%include "simulation/power/_GeneralModuleFiles/powerNodeBase.h"
 %include "lidar.h"
 
 %pythoncode %{

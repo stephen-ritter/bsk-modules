@@ -109,11 +109,52 @@ def test_the_report_adds_noise_and_drops_weak_returns():
     assert scan.incidence[dropped].mean() < scan.incidence[returned].mean()
 
 
+def test_a_biased_instrument_offsets_every_return():
+    with world.renderer() as port:
+        (scan, *_) = world.fly(
+            world.build(port, image_every=1.0, columns=32, rows=32, rangeBias=0.3), 2)
+    returned = scan.range > 0
+    assert returned.any()
+    np.testing.assert_allclose(scan.range[returned] - scan.true_range[returned], 0.3, atol=1e-9)
+
+
 def test_a_blind_instrument_scans_on_without_returns():
     with world.renderer() as port:
         seen = world.fly(world.build(port, image_every=1.0, columns=32, rows=32, lost=True), 3)
     assert [scan.time for scan in seen] == [1.0, 2.0, 3.0]
     assert all((scan.range == 0).all() and (scan.true_range > 0).any() for scan in seen)
+
+
+def test_it_draws_power_while_on_and_neither_draws_nor_scans_while_off():
+    """A battery pays for it, and Basilisk's device status message turns it off and on."""
+    from Basilisk.architecture import messaging
+    from Basilisk.simulation import simpleBattery
+    from Basilisk.utilities import macros
+
+    battery = simpleBattery.SimpleBattery()
+    battery.storageCapacity = battery.storedCharge_Init = 1000.0
+    told = messaging.DeviceStatusMsg()
+    told.write(messaging.DeviceStatusMsgPayload(deviceStatus=1))
+    with world.renderer() as port:
+        sim = world.build(port, image_every=1.0, columns=16, rows=16, powerDraw=30.0)
+        sim.scanner.nodeStatusInMsg.subscribeTo(told)
+        battery.addPowerNodeToModel(sim.scanner.nodePowerOutMsg)
+        sim.AddModelToTask("tick", battery)
+        sim.InitializeSimulation()
+        seen = {}
+        for second in range(1, 10):
+            if second in (4, 7):
+                told.write(messaging.DeviceStatusMsgPayload(deviceStatus=int(second == 7)))
+            sim.ConfigureStopTime(macros.sec2nano(second))
+            sim.ExecuteSimulation()
+            seen[second] = (
+                sim.scanner.scanOutMsg.read().scanTime,
+                sim.scanner.nodePowerOutMsg.read().netPower,
+                battery.batPowerOutMsg.read().storageLevel,
+            )
+    assert [seen[s][0] for s in (3, 4, 6, 7, 8, 9)] == [3.0, 3.0, 3.0, 7.0, 8.0, 9.0]
+    assert [seen[s][1] for s in (3, 4, 6, 7)] == [-30.0, 0.0, 0.0, -30.0]
+    assert seen[6][2] == seen[4][2] and seen[3][2] - seen[9][2] == pytest.approx(90.0)
 
 
 def test_a_missing_renderer_stops_the_run_with_the_reason():

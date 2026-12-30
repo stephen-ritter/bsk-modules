@@ -17,7 +17,7 @@
 external_sections = ["events", "objectives", "telemetry", "commands", "ground_model"]
 
 [addons]
-packs = ["bsk-modules@0.2.0"]
+packs = ["bsk-modules@0.4.0"]
 
 [simulation]
 name = "docking: approach, capture, undock and re-dock"
@@ -326,6 +326,20 @@ steadyIsp = 220.0  # s
 [spacecraft.effectors.fuel_tank]
 fuel_mass = 5.0  # kg; the run uses about 0.1 kg
 
+# --- power: a 400 W-h battery and a panel along the body z axis. The lidar draws from the
+# battery like any other load.
+[spacecraft.power.battery]
+capacity_ws = 1440000.0
+initial_fraction = 0.9
+
+[spacecraft.power.array]
+nHat_B = [0.0, 0.0, 1.0]
+area_m2 = 1.0
+
+[spacecraft.power.loads]
+housekeeping_w = 25.0
+modules = ["scanner"]
+
 # A flash lidar beside the camera, looking the same way, and the tracker that finds the
 # station in its scans by shape. Both come from the bsk-modules pack.
 [[spacecraft.modules]]
@@ -342,6 +356,7 @@ azimuthSpan = 0.9
 elevationSpan = 0.9
 scanPeriod = 1.0
 rangeNoiseStd = 0.02
+powerDraw = 30.0
 
 [[spacecraft.modules]]
 module = "bsk_modules.tracker.LidarTracker"
@@ -470,6 +485,37 @@ parent = "chaser"
 payload = "cam"
 capacity_bytes = 67108864
 capacity_files = 512
+
+# --- what the lidar tells the ground -------------------------------------------
+
+# The tracker's estimate of the chaser in the station's Hill frame, and 1 while the
+# approach may steer on it.
+[[telemetry.chaser]]
+name = "rel_nav"
+module = "lidar"
+message = "relOutMsg"
+fields = ["r_DC_H", "v_DC_H"]
+
+[telemetry.chaser.units]
+r_DC_H = "m"
+v_DC_H = "m/s"
+
+[[telemetry.chaser]]
+name = "rel_nav_status"
+module = "lidar"
+message = "statusOutMsg"
+fields = ["deviceStatus"]
+
+# How the last scan went: its returns off the station, how well the shape fits them, and
+# the age of the last scan the estimate took.
+[[telemetry.chaser]]
+name = "track"
+module = "lidar"
+message = "trackOutMsg"
+fields = ["hits", "fitQuality", "sinceMeasurement"]
+
+[telemetry.chaser.units]
+sinceMeasurement = "s"
 
 # --- the joint on the ground ---------------------------------------------------
 

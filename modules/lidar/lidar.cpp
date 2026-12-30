@@ -22,7 +22,9 @@ Lidar::Lidar()
     minRange(0.1),
     rangeNoiseStd(0.0),
     rangeNoiseRatio(0.0),
+    rangeBias(0.0),
     intensityNoise(0.0),
+    powerDraw(0.0),
     lost(false)
 {
 }
@@ -88,8 +90,20 @@ double Lidar::normal()
     return std::sqrt(-2.0 * std::log(a)) * std::cos(2.0 * M_PI * b);
 }
 
+/*! A load is negative in a power node's report. */
+void Lidar::evaluatePowerModel(PowerNodeUsageMsgPayload* usage)
+{
+    usage->netPower = -this->powerDraw;
+}
+
 void Lidar::UpdateState(uint64_t CurrentSimNanos)
 {
+    PowerNodeBase::UpdateState(CurrentSimNanos);
+    if (this->powerStatus <= 0) {
+        // Turned on, it takes its first scan a period later.
+        this->nextScan = CurrentSimNanos + this->periodNanos();
+        return;
+    }
     if (CurrentSimNanos < this->nextScan) {
         return;
     }
@@ -160,7 +174,8 @@ void Lidar::UpdateState(uint64_t CurrentSimNanos)
         }
         const bool detected = strength >= 1.0;
         const double noise = std::hypot(this->rangeNoiseStd, this->rangeNoiseRatio * distance);
-        scan.range.push_back(detected ? std::max(distance + noise * rangeDraw, 0.0) : 0.0);
+        scan.range.push_back(detected ? std::max(distance + this->rangeBias + noise * rangeDraw, 0.0)
+                                      : 0.0);
         scan.intensity.push_back(detected ? strength : 0.0);
         truth.range.push_back(distance);
         truth.incidence.push_back(met.incidence[k]);

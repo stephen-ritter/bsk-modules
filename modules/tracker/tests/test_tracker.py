@@ -106,6 +106,14 @@ def test_forgets_an_estimate_after_a_long_outage_and_finds_the_target_again():
     assert steps[-1].on and np.linalg.norm(steps[-1].place_error) < 0.01
 
 
+@pytest.mark.parametrize("by", [0.3, 1.0, 3.0])
+def test_starts_over_when_the_scans_show_the_target_elsewhere(by):
+    target = Craft([0, 12, 0], sigma=TILTED)
+    steps = {s.time: s for s in fly([target], 90, span=0.4, offset=[(0, 50, by)])}
+    assert steps[45].place_error @ steps[45].place_error > (0.7 * by) ** 2, "never misled"
+    assert steps[70].on and np.linalg.norm(steps[70].place_error) < 0.02, steps[70]
+
+
 def test_a_burn_of_the_carrier_does_not_disturb_the_track():
     burns = {20: [0.0, 0.1, 0.0], 40: [0.05, 0.0, 0.0]}
     _, motion = worst(fly([Craft([0, 50, 0], sigma=TILTED)], 60, span=0.08, burns=burns), 10)

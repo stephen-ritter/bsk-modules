@@ -106,11 +106,12 @@ def pointing(line):
 
 
 def fly(craft, seconds, *, tick=1.0, scan_every=1.0, count=128, span=0.05, noise=0.02, seed=1,
-        burns=None, blind=(), attitude_error=0.0, late=0.0, **settings):
+        burns=None, blind=(), offset=(), attitude_error=0.0, late=0.0, **settings):
     """Fly ``craft``, the first of them the target, and give a ``Step`` for every tick.
 
     ``burns`` maps a time to the carrier's velocity change; ``blind`` lists spans of time
-    without returns; ``late`` is how old a scan is when the tracker gets it.
+    without returns and ``offset`` spans with every range so many metres long;
+    ``late`` is how old a scan is when the tracker gets it.
     """
     rng = np.random.default_rng(seed)
     unit = tracker.LidarTracker()
@@ -168,7 +169,8 @@ def fly(craft, seconds, *, tick=1.0, scan_every=1.0, count=128, span=0.05, noise
                 origin = turn @ (own[:3] - state[:3])
                 distance = np.minimum(distance, met(origin, beams @ into.T, c.boxes))
             seen = np.isfinite(distance) & (not any(a <= now < b for a, b in blind))
-            reading = np.where(seen, distance + noise * rng.standard_normal(len(beams)), 0.0)
+            long = sum(by for a, b, by in offset if a <= now < b)
+            reading = np.where(seen, distance + long + noise * rng.standard_normal(len(beams)), 0.0)
             scan = extension.LidarScanMsgPayload()
             scan.scanTime = now
             scan.azimuth, scan.elevation = DoubleVector(across), DoubleVector(up)
