@@ -31,6 +31,13 @@ python -m control packs install bsk-modules.zip
 packs = ["bsk-modules@0.2.0"]
 ```
 
+[`examples/docking_lidar.toml`](examples/docking_lidar.toml) docks a chaser on what its lidar
+sees. It needs bskforge 0.35.0 or later and the spacecraft models orrery's renderer holds:
+
+```sh
+python -m control run examples/docking_lidar.toml
+```
+
 A new build is a new `version`, in `pack/pack.toml` and `pyproject.toml`.
 
 ## Add a module
