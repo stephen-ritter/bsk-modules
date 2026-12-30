@@ -1,0 +1,107 @@
+# Builds the wheel, tests it against a scryer drawing in software, and zips the orrery pack.
+# A tag v<version> also publishes the wheel and the pack as a release.
+name: tests
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # The renderer the lidar scans, and the orrery whose pack tool checks and zips the pack.
+  SCRYER_COMMIT: d29cfa6048eba07d02733ad748fd8be615082b04
+  ORRERY_COMMIT: d3442c444614ea32b1b9877821dcd03adc046e2c
+
+jobs:
+  build:
+    # The C library here is older than the world image's, so the wheel loads there.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+
+      - name: Build the wheel
+        run: |
+          uv venv --python 3.14 .venv
+          uv pip install "bsk[all]==2.13.0" "bsk-sdk==2.13.0" "swig==4.5.1" \
+              scikit-build-core build pytest pillow tomlkit
+          source .venv/bin/activate
+          python -m build --wheel --no-isolation
+          uv pip install --no-deps dist/*.whl
+
+      - uses: actions/checkout@v7
+        with:
+          repository: stephen-ritter/scryer
+          ref: ${{ env.SCRYER_COMMIT }}
+          path: .deps/scryer
+      - uses: actions/cache@v6
+        id: scryer
+        with:
+          path: .deps/scryer/target/release/scryer
+          key: scryer-${{ runner.os }}-${{ env.SCRYER_COMMIT }}
+      - name: Install software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers
+      - name: Build scryer
+        if: steps.scryer.outputs.cache-hit != 'true'
+        working-directory: .deps/scryer
+        run: cargo build --release --locked -p scryer
+
+      - name: pytest
+        run: .venv/bin/python -m pytest -q -o faulthandler_timeout=300
+        env:
+          SCRYER: ${{ github.workspace }}/.deps/scryer/target/release/scryer
+          SCRYER_ASSETS: ${{ github.workspace }}/.deps/scryer/assets
+
+      - uses: actions/checkout@v7
+        with:
+          repository: stephen-ritter/orrery
+          ref: ${{ env.ORRERY_COMMIT }}
+          path: .deps/orrery
+      - name: Zip the pack
+        run: WHEEL="$(ls dist/*.whl)" PYTHON="$PWD/.venv/bin/python" ORRERY=.deps/orrery pack/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bsk-modules
+          path: |
+            dist/*.whl
+            pack/bsk-modules.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag names the version
+        run: |
+          for file in pyproject.toml pack/pack.toml; do
+              grep -qx "version = \"${GITHUB_REF_NAME#v}\"" "$file" ||
+                  { echo "$file is not version ${GITHUB_REF_NAME#v}"; exit 1; }
+          done
+      - uses: actions/download-artifact@v8
+        with:
+          name: bsk-modules
+          path: out
+      - name: Publish
+        run: gh release create "$GITHUB_REF_NAME" out/dist/*.whl out/pack/bsk-modules.zip --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
