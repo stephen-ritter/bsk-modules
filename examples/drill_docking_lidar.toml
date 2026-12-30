@@ -16,7 +16,7 @@
 external_sections = ["events", "objectives", "telemetry", "commands", "ground_model"]
 
 [addons]
-packs = ["bsk-modules@0.3.0"]
+packs = ["bsk-modules@0.4.0"]
 
 [simulation]
 name = "drill: the lidar fails on the final approach"

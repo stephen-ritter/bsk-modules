@@ -1,14 +1,14 @@
 # The wheel as an orrery add-on pack; a scenario lists it in [addons] packs.
 # build.sh builds the wheel, rewrites its sha256 and writes bsk-modules.zip.
 name = "bsk-modules"
-version = "0.3.0"
+version = "0.4.0"
 description = "Basilisk modules: a flash lidar that measures the rendered scene, and a tracker that follows a vehicle in its scans"
 
 [world]
 basilisk = "2.13.0"
 python = "cp314"
 wheels = [
-  { file = "world/bsk_modules-0.3.0-cp314-cp314-linux_x86_64.whl", sha256 = "8214ddd411c09dbd6cde019bbb3f8f7639f3fe97d7dd933991d9b4e6d9e72e83" },
+  { file = "world/bsk_modules-0.4.0-cp314-cp314-linux_x86_64.whl", sha256 = "8a7bf5f137451bd52b9d26cc564409babf097ce462d649f68f0c5fda339e1068" },
 ]
 scene = ["bsk_modules.lidar.Lidar"]
 

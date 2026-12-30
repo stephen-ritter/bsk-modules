@@ -24,6 +24,7 @@ Lidar::Lidar()
     rangeNoiseRatio(0.0),
     rangeBias(0.0),
     intensityNoise(0.0),
+    powerDraw(0.0),
     lost(false)
 {
 }
@@ -89,8 +90,20 @@ double Lidar::normal()
     return std::sqrt(-2.0 * std::log(a)) * std::cos(2.0 * M_PI * b);
 }
 
+/*! A load is negative in a power node's report. */
+void Lidar::evaluatePowerModel(PowerNodeUsageMsgPayload* usage)
+{
+    usage->netPower = -this->powerDraw;
+}
+
 void Lidar::UpdateState(uint64_t CurrentSimNanos)
 {
+    PowerNodeBase::UpdateState(CurrentSimNanos);
+    if (this->powerStatus <= 0) {
+        // Turned on, it takes its first scan a period later.
+        this->nextScan = CurrentSimNanos + this->periodNanos();
+        return;
+    }
     if (CurrentSimNanos < this->nextScan) {
         return;
     }

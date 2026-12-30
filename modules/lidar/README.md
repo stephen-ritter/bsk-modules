@@ -33,6 +33,10 @@ sigma_SB = [0.0, -0.41421356237, 0.0]
 r_SB_B = [0.0, 0.0, 0.8]
 ```
 
+It is a Basilisk power node, so a battery can pay for it: `powerDraw` is what it draws while on
+[W], reported in `nodePowerOutMsg`. `nodeStatusInMsg` turns it off and on. Off, it draws
+nothing and takes no scan, and its first scan comes a period after it is turned on.
+
 The carrier blocks no beam that starts within its bounding sphere.
 
 The renderer learns what vehicles look like from `vizInterface`, which needs a camera
