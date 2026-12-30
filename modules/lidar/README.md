@@ -1,0 +1,31 @@
+# Lidar
+
+A flash lidar.
+Each scan fires a grid of beams at one instant. A running scryer renderer says where each beam
+first meets a surface of any vehicle in the scene, so one vehicle hides another as it does in a
+camera image, and the module makes of that what the instrument would report.
+
+- `scanOutMsg`: beam angles, measured distances and return strengths. Nothing else, so
+  flight software that reads it knows only what the instrument does.
+- `truthOutMsg`: true distance, surface angle and vehicle per beam, for tests.
+
+```python
+from bsk_modules import lidar
+
+scanner = lidar.Lidar()
+scanner.endpoint = "tcp://localhost:5556"
+scanner.carrier = "chaser"
+for craft in spacecraft:
+    scanner.addVehicle(craft.ModelTag, craft.scStateOutMsg)
+sim.AddModelToTask("tick", scanner)  # after vizInterface
+```
+
+The renderer learns what vehicles look like from `vizInterface`, which needs a camera
+configured to send a scene. Where they are comes with each scan. The renderer needs scryer's
+`SCAN` request, and no GPU for it.
+
+Beams do not meet planets, a scan is one instant for all its beams, and every surface scatters
+evenly: there is no return from a mirror or a retroreflector as such.
+
+Its tests fly against a live scryer, named by `SCRYER` and `SCRYER_ASSETS`, and are skipped
+without one.

@@ -1,0 +1,25 @@
+[build-system]
+requires = [
+    "scikit-build-core>=0.9.3",
+    "numpy>=1.24",
+    "bsk-sdk==2.13.0",
+    "bsk==2.13.0",
+    "swig==4.5.1",
+]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "bsk-modules"
+version = "0.1.0"
+description = "Modules that extend Basilisk, built outside it."
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["bsk==2.13.0", "numpy>=1.24"]
+
+[tool.scikit-build]
+wheel.packages = ["src/bsk_modules"]
+cmake.build-type = "Release"
+
+[tool.pytest.ini_options]
+testpaths = ["modules"]
+pythonpath = ["modules/lidar/tests"]
