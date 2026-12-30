@@ -6,6 +6,7 @@ wheel. Installing the wheel adds them to a stock Basilisk of the same version.
 | Module | What it is |
 |---|---|
 | [`lidar`](modules/lidar/README.md) | A flash lidar that measures the scene a scryer renderer holds |
+| [`tracker`](modules/tracker/README.md) | Finds a vehicle of known shape in a lidar's scans and follows its position and velocity |
 
 ## Build and test
 
@@ -27,7 +28,7 @@ python -m control packs install bsk-modules.zip
 
 ```toml
 [addons]
-packs = ["bsk-modules@0.1.0"]
+packs = ["bsk-modules@0.2.0"]
 ```
 
 A new build is a new `version`, in `pack/pack.toml` and `pyproject.toml`.
