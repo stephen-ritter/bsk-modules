@@ -7,7 +7,7 @@ It reads the scan and the carrier's own navigation, and never the target's true 
   their covariance, the age of the last scan taken and how well the shape fits.
 - `relOutMsg`: the carrier about the target, in the target's Hill frame.
 - `statusOutMsg`: on while the estimate is fit to steer on. It goes off while the speed is not
-  yet settled, when scans disagree with the estimate and once it is older than `maxCoast`.
+  yet settled, when two scans running disagree with the estimate and once it is older than `maxCoast`.
 
 How it works:
 

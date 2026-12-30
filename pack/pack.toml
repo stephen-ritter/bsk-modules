@@ -8,6 +8,6 @@ description = "Basilisk modules: a flash lidar that measures the rendered scene,
 basilisk = "2.13.0"
 python = "cp314"
 wheels = [
-  { file = "world/bsk_modules-0.2.0-cp314-cp314-linux_x86_64.whl", sha256 = "a0fb9dc9ab099e3e28c5c5130562b053496ce42133eeedd6ec07ed1cdd44b53e" },
+  { file = "world/bsk_modules-0.2.0-cp314-cp314-linux_x86_64.whl", sha256 = "0d632a8c2f16473b9f51206933af2367a8f6406fe4f444a6c15019926430c9e4" },
 ]
 scene = ["bsk_modules.lidar.Lidar"]

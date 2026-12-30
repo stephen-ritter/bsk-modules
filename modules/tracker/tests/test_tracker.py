@@ -44,6 +44,15 @@ def test_follows_a_target_that_tumbles_and_closes(scan_every):
     assert place < 0.01 and motion < 0.001, (place, motion)
 
 
+@pytest.mark.parametrize("distance", [45, 22, 7])
+def test_takes_every_scan_of_a_target_whose_edges_lie_along_the_beam_grid(distance):
+    target = Craft([0, distance, 0], sigma=[0, 0, 0.4142], rate=[0, 0, 0.00108])
+    steps = fly([target], 100, span=0.9, count=320, seed=7)[8:]
+    refused = [s.time for s in steps if s.track.sinceMeasurement > 0.01]
+    assert not refused and all(s.on for s in steps), refused
+    assert worst(steps, 0)[0] < 0.04
+
+
 def test_states_its_place_in_the_targets_hill_frame():
     steps = fly([Craft([0, 100, 0], [0, -0.1, 0.02], TILTED)], 60)
     last = steps[-1]

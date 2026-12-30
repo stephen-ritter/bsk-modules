@@ -416,8 +416,8 @@ void LidarTracker::write(uint64_t CurrentSimNanos, const NavTransMsgPayload& own
     const double age = this->tracking ? now - this->measuredTime : 0.0;
     const double speed =
       std::sqrt(std::max(0.0, this->covariance.diagonal().tail<3>().maxCoeff()));
-    // A refused scan means the target moves otherwise than the estimate has it.
-    const bool usable = this->tracking && this->refused == 0 && age <= this->maxCoast &&
+    // One refused scan is a poor fit; more mean the target moves otherwise than estimated.
+    const bool usable = this->tracking && this->refused < 2 && age <= this->maxCoast &&
                         speed <= this->settledSpeed;
 
     TargetTrackMsgPayload track = this->trackOutMsg.zeroMsgPayload;

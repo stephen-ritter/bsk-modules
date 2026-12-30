@@ -154,7 +154,9 @@ double ShapeFit::explained(const ShapePose& pose, size_t most) const
         if (beam.target) {
             const bool met = expected >= 0.0 && std::abs(expected - beam.range) < close;
             (met ? right : wrong)++;
-        } else if (expected >= 0.0 && (beam.range <= 0.0 || beam.range > expected)) {
+        } else if (expected >= 0.0 &&
+                   (beam.range <= 0.0 || beam.range > expected - this->shape.radius())) {
+            // A return from well short of the shape is something in front of it.
             wrong++;
         }
     }
@@ -264,6 +266,10 @@ ShapePose ShapeFit::refine(const ShapePose& start) const
     const double spread = std::max(1.0, error / std::max(weights, 1.0));
     const Matrix6d known = normal / spread + weak;
     pose.covariance = known.inverse().topLeftCorner<3, 3>();
+    // A straight edge along the beam grid falls between the same two columns all its length, so
+    // its many beams place it no better than one does.
+    const Eigen::Vector3d line = pose.center.normalized();
+    pose.covariance += across * across * (Eigen::Matrix3d::Identity() - line * line.transpose());
     pose.quality = this->explained(pose, SCORE_BEAMS);
     return pose;
 }
