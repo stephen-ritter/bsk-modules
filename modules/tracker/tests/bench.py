@@ -45,6 +45,10 @@ class Step:
     place: np.ndarray
     motion: np.ndarray
     truth_hill: np.ndarray
+    pointing: object
+    pointing_on: bool
+    attitude: np.ndarray  # the target's true [BN]
+    spin: np.ndarray  # and body rate [rad/s]
 
     @property
     def place_error(self):
@@ -53,6 +57,15 @@ class Step:
     @property
     def motion_error(self):
         return self.track.v_TB_N - self.motion
+
+    @property
+    def turn_error(self):
+        """The turn from the true attitude to the estimate [rad], in the target's body frame."""
+        return rbk.C2PRV(rbk.MRP2C(self.pointing.sigma_BN) @ self.attitude.T)
+
+    @property
+    def spin_error(self):
+        return self.pointing.omega_BN_B - self.spin
 
 
 def copied(payload):
@@ -183,7 +196,9 @@ def fly(craft, seconds, *, tick=1.0, scan_every=1.0, count=128, span=0.05, noise
         steps.append(Step(now, copied(unit.trackOutMsg.read()), copied(unit.relOutMsg.read()),
                           bool(unit.statusOutMsg.read().deviceStatus),
                           states[0][:3] - own[:3], states[0][3:] - own[3:],
-                          hill(states[0], own)))
+                          hill(states[0], own), copied(unit.attOutMsg.read()),
+                          bool(unit.attStatusOutMsg.read().deviceStatus), turns[0],
+                          np.array(craft[0].rate, dtype=float)))
     return steps
 
 

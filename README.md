@@ -6,7 +6,7 @@ wheel. Installing the wheel adds them to a stock Basilisk of the same version.
 | Module | What it is |
 |---|---|
 | [`lidar`](modules/lidar/README.md) | A flash lidar that measures the scene a scryer renderer holds |
-| [`tracker`](modules/tracker/README.md) | Finds a vehicle of known shape in a lidar's scans and follows its position and velocity |
+| [`tracker`](modules/tracker/README.md) | Finds a vehicle of known shape in a lidar's scans and follows its position, velocity and attitude |
 
 ## Build and test
 
@@ -28,11 +28,11 @@ python -m control packs install bsk-modules.zip
 
 ```toml
 [addons]
-packs = ["bsk-modules@0.4.0"]
+packs = ["bsk-modules@0.5.0"]
 ```
 
 [`examples/docking_lidar.toml`](examples/docking_lidar.toml) docks a chaser on what its lidar
-sees. It needs bskforge 0.36.0 or later and the spacecraft models orrery's renderer holds:
+sees. It needs bskforge 0.37.0 or later and the spacecraft models orrery's renderer holds:
 
 ```sh
 python -m control run examples/docking_lidar.toml

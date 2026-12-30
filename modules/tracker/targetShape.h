@@ -25,6 +25,10 @@ public:
     void addBox(const Eigen::Vector3d& center, const Eigen::Vector3d& size);
     bool empty() const { return this->boxes.empty(); }
 
+    /*! Turns of the shape, by right angles about its axes, that leave it looking the same
+     *  within ``tolerance`` [m]: each dcm takes the shape onto itself. No turn is the first. */
+    std::vector<Eigen::Matrix3d> lookAlikes(double tolerance) const;
+
     /*! [m] The farthest any corner lies from the body point. */
     double radius() const { return this->reach; }
 

@@ -114,6 +114,52 @@ def test_starts_over_when_the_scans_show_the_target_elsewhere(by):
     assert steps[70].on and np.linalg.norm(steps[70].place_error) < 0.02, steps[70]
 
 
+ORBIT_RATE = [0.0, 0.0, 0.00108]
+HALF_TURN = [0.0, 0.0, 1.0]
+
+
+def turned_wrong(steps):
+    """The worst usable attitude error [deg]."""
+    assert any(s.pointing_on for s in steps), "no usable attitude"
+    return max(np.degrees(np.linalg.norm(s.turn_error)) for s in steps if s.pointing_on)
+
+
+@pytest.mark.parametrize("distance, tilt", [(30, TILTED), (12, [0, 0, 0]), (3, [0.05, -0.03, 0.04])])
+def test_measures_the_targets_attitude(distance, tilt):
+    target = Craft([0, distance, 0], sigma=[t / 5 for t in tilt], rate=ORBIT_RATE)
+    steps = fly([target], 60, span=0.9, count=320)
+    assert steps[-1].pointing_on and turned_wrong(steps) < 1.0
+
+
+@pytest.mark.parametrize("tilt", [[0.05, -0.03, 0.04], [0.058, -0.115, -0.018]])
+def test_does_not_settle_a_few_degrees_from_the_attitude_that_fits(tilt):
+    steps = fly([Craft([0, 3, 0], sigma=tilt, rate=ORBIT_RATE)], 8, span=0.9, count=320, seed=3)
+    assert np.degrees(np.linalg.norm(steps[-1].turn_error)) < 0.8
+
+
+def test_follows_a_target_that_tumbles():
+    rate = np.radians([0.5, 0.3, 0.7])
+    steps = fly([Craft([0, 12, 0], rate=rate.tolist())], 60, span=0.9, count=320)
+    assert steps[-1].pointing_on and turned_wrong(steps) < 1.0
+    assert np.degrees(np.linalg.norm(steps[-1].spin_error)) < 0.01
+
+
+def test_takes_the_look_alike_nearest_to_the_plan():
+    target = [Craft([0, 12, 0], sigma=HALF_TURN, rate=ORBIT_RATE)]
+    told, untold = (
+        fly(target, 40, span=0.9, count=320, **plan) for plan in ({"sigma_TH": HALF_TURN}, {})
+    )
+    assert turned_wrong(told) < 1.0
+    assert turned_wrong(untold) > 179.0
+
+
+def test_carries_the_attitude_through_an_outage():
+    target = Craft([0, 12, 0], rate=np.radians([0.0, 0.0, 0.5]).tolist())
+    steps = {s.time: s for s in fly([target], 100, span=0.9, count=320, blind=[(50, 90)])}
+    assert steps[75].pointing_on and np.degrees(np.linalg.norm(steps[75].turn_error)) < 1.0
+    assert not steps[85].pointing_on
+
+
 def test_a_burn_of_the_carrier_does_not_disturb_the_track():
     burns = {20: [0.0, 0.1, 0.0], 40: [0.05, 0.0, 0.0]}
     _, motion = worst(fly([Craft([0, 50, 0], sigma=TILTED)], 60, span=0.08, burns=burns), 10)

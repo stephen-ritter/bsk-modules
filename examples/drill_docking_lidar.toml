@@ -8,7 +8,8 @@
 # The crew watches the tracker's estimate (SAT_CHASER MODULE_REL_NAV), its status and how each
 # scan went (MODULE_TRACK), and disarms capture (MODULE_DOCK_COMMAND 0) so the chaser waits at
 # 10 m. The estimate jumps by 0.3 m as the lidar returns, with no burn to explain it, and
-# back as it recovers; the crew arms capture (1) then.
+# back as it recovers; the crew arms capture (1) then. The station's attitude
+# (MODULE_TARGET_ATT) wanders off by degrees too, as a turned station looks smaller.
 #
 #   python -m control run examples/drill_docking_lidar.toml
 
@@ -16,7 +17,7 @@
 external_sections = ["events", "objectives", "telemetry", "commands", "ground_model"]
 
 [addons]
-packs = ["bsk-modules@0.4.0"]
+packs = ["bsk-modules@0.5.0"]
 
 [simulation]
 name = "drill: the lidar fails on the final approach"
@@ -363,11 +364,14 @@ boxes = [
 r_SB_B = [-0.9, 0.0, 0.6]
 sigma_SB = [0.0, 0.0, 1.0]
 rangeNoiseStd = 0.02
+# The attitude the station is meant to hold in its Hill frame, +x back along the orbit. The
+# station looks the same after half a turn, so the scans alone cannot tell which end is which.
+sigma_TH = [0.0, 0.0, -0.41421356]
 
 [spacecraft.fsw.estimator]
 type = "simpleNav"
 
-# The station's attitude, turned by the joint's held relative attitude.
+# The station's attitude as the tracker measures it, turned by the joint's held relative attitude.
 [spacecraft.fsw.guidance]
 type = "dockAlign"
 constraint = "dock"
@@ -385,6 +389,10 @@ type = "dock"
 constraint = "dock"
 authority = "pulses"
 sensor = "lidar"
+sensor_attitude = true
+# The station flies with its +x port back along the orbit. The chaser points by that plan until
+# the lidar has measured where the station points.
+planned_sigma_PH = [0.0, 0.0, -0.41421356]
 transfer_speed = 0.15
 standoff_m = 10.0
 approach_at_s = 380.0
@@ -500,6 +508,22 @@ fields = ["hits", "fitQuality", "sinceMeasurement"]
 
 [telemetry.chaser.units]
 sinceMeasurement = "s"
+
+# The station's attitude as the tracker has it, and 1 while the approach may line up on it.
+[[telemetry.chaser]]
+name = "target_att"
+module = "lidar"
+message = "attOutMsg"
+fields = ["sigma_BN", "omega_BN_B"]
+
+[telemetry.chaser.units]
+omega_BN_B = "rad/s"
+
+[[telemetry.chaser]]
+name = "target_att_status"
+module = "lidar"
+message = "attStatusOutMsg"
+fields = ["deviceStatus"]
 
 # --- the joint on the ground ---------------------------------------------------
 
