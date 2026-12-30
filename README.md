@@ -19,8 +19,8 @@ SCRYER=../scryer/target/release/scryer SCRYER_ASSETS=../scryer/assets python -m 
 
 ## Fly it in orrery
 
-`pack/build.sh` builds the wheel inside orrery's firmware image and writes
-`pack/bsk-modules.zip`, an add-on pack. Install it once, then list it in a scenario:
+Each [release](https://github.com/stephen-ritter/bsk-modules/releases) carries
+`bsk-modules.zip`, an add-on pack. Install it once, then list it in a scenario:
 
 ```sh
 python -m control packs install bsk-modules.zip
@@ -38,7 +38,11 @@ sees. It needs bskforge 0.35.0 or later and the spacecraft models orrery's rende
 python -m control run examples/docking_lidar.toml
 ```
 
-A new build is a new `version`, in `pack/pack.toml` and `pyproject.toml`.
+To build the pack from this checkout, run `pack/build.sh`: it builds the wheel inside orrery's
+firmware image and writes `pack/bsk-modules.zip`.
+
+A new build is a new `version`, in `pack/pack.toml` and `pyproject.toml`. Pushing the tag
+`v<version>` publishes it as a release.
 
 ## Add a module
 
@@ -53,4 +57,5 @@ It is then `from bsk_modules import <name>`.
 
 ## License
 
-MIT — Stephen Ritter. See [`LICENSE`](LICENSE).
+MIT — Stephen Ritter. See [`LICENSE`](LICENSE). The wheel also holds the code
+[`licenses/`](licenses/README.md) lists.
