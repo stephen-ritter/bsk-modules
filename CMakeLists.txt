@@ -43,6 +43,7 @@ bsk_add_extension_compatibility_guard(EXTENSION_NAME "bsk_modules" OUTPUT_DIR "$
 
 # Every folder of modules/ is a module; its messages/ join the package's one messaging package.
 file(GLOB message_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/modules/*/messages/*MsgPayload.h")
+file(GLOB message_dirs CONFIGURE_DEPENDS LIST_DIRECTORIES true "${CMAKE_CURRENT_SOURCE_DIR}/modules/*/messages")
 bsk_generate_messages(
   OUTPUT_DIR "${EXTENSION_PKG_DIR}/messaging"
   MSG_HEADERS ${message_headers})
@@ -56,9 +57,10 @@ function(add_basilisk_module name)
     TARGET ${name}
     INTERFACE "${dir}/${name}.i"
     SOURCES ${sources}
-    INCLUDE_DIRS "${dir}" "${dir}/messages"
+    INCLUDE_DIRS "${dir}" ${message_dirs}
     LINK_LIBS ${ARG_LINK_LIBS}
     OUTPUT_DIR "${EXTENSION_PKG_DIR}")
 endfunction()
 
 add_basilisk_module(lidar LINK_LIBS libzmq-static)
+add_basilisk_module(tracker)
