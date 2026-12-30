@@ -37,7 +37,8 @@ jobs:
         run: |
           uv venv --python 3.14 .venv
           uv pip install "bsk[all]==2.13.0" "bsk-sdk==2.13.0" "swig==4.5.1" \
-              scikit-build-core build pytest pillow tomlkit
+              scikit-build-core build pytest pillow \
+              packaging pydantic tomlkit  # the last three for orrery's pack tool
           source .venv/bin/activate
           python -m build --wheel --no-isolation
           uv pip install --no-deps dist/*.whl
