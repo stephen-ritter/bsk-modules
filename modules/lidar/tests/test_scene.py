@@ -109,6 +109,15 @@ def test_the_report_adds_noise_and_drops_weak_returns():
     assert scan.incidence[dropped].mean() < scan.incidence[returned].mean()
 
 
+def test_a_biased_instrument_offsets_every_return():
+    with world.renderer() as port:
+        (scan, *_) = world.fly(
+            world.build(port, image_every=1.0, columns=32, rows=32, rangeBias=0.3), 2)
+    returned = scan.range > 0
+    assert returned.any()
+    np.testing.assert_allclose(scan.range[returned] - scan.true_range[returned], 0.3, atol=1e-9)
+
+
 def test_a_blind_instrument_scans_on_without_returns():
     with world.renderer() as port:
         seen = world.fly(world.build(port, image_every=1.0, columns=32, rows=32, lost=True), 3)

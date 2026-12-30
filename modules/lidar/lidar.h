@@ -55,6 +55,7 @@ public:
     double minRange;          //!< [m] nearest distance measured
     double rangeNoiseStd;     //!< [m] range noise at any distance
     double rangeNoiseRatio;   //!< [-] range noise per distance, combined with rangeNoiseStd
+    double rangeBias;         //!< [m] offset of every range
     double intensityNoise;    //!< [-] relative noise of a return's strength
     bool lost;                //!< whether the instrument is blind: scans go on without returns
 

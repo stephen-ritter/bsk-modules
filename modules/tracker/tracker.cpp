@@ -342,10 +342,20 @@ void LidarTracker::take(const LidarScanMsgPayload& scan, const NavAttMsgPayload&
     }
     ShapePose pose;
     int hits = 0;
+    bool elsewhere = false; // the shape fits only away from the estimate
     if (this->tracking) {
         const Eigen::Vector3d r_TB_N = this->state.head<3>() - late * this->state.tail<3>();
         pose = this->follow(beams, dcm_NS.transpose() * (r_TB_N - r_SB_N), dcm_NS, scan.scanTime,
                             hits);
+        if (pose.quality < this->keepQuality) {
+            int found = 0;
+            const ShapePose other = this->find(beams, found);
+            if (other.quality >= this->findQuality) {
+                pose = other;
+                hits = found;
+                elsewhere = true;
+            }
+        }
     } else {
         pose = this->find(beams, hits);
     }
@@ -371,7 +381,7 @@ void LidarTracker::take(const LidarScanMsgPayload& scan, const NavAttMsgPayload&
         const Eigen::LDLT<Eigen::Matrix3d> solver(total);
         const Eigen::Matrix3d allowed =
           total + std::pow(this->shapeError, 2) * Eigen::Matrix3d::Identity();
-        if (off.dot(allowed.ldlt().solve(off)) > REFUSE_PAST) {
+        if (elsewhere || off.dot(allowed.ldlt().solve(off)) > REFUSE_PAST) {
             if (++this->refused < REFUSED_MOST) {
                 return;
             }

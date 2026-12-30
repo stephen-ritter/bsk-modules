@@ -28,7 +28,7 @@ python -m control packs install bsk-modules.zip
 
 ```toml
 [addons]
-packs = ["bsk-modules@0.2.0"]
+packs = ["bsk-modules@0.3.0"]
 ```
 
 [`examples/docking_lidar.toml`](examples/docking_lidar.toml) docks a chaser on what its lidar

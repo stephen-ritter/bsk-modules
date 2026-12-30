@@ -1,13 +1,30 @@
 # The wheel as an orrery add-on pack; a scenario lists it in [addons] packs.
 # build.sh builds the wheel, rewrites its sha256 and writes bsk-modules.zip.
 name = "bsk-modules"
-version = "0.2.0"
+version = "0.3.0"
 description = "Basilisk modules: a flash lidar that measures the rendered scene, and a tracker that follows a vehicle in its scans"
 
 [world]
 basilisk = "2.13.0"
 python = "cp314"
 wheels = [
-  { file = "world/bsk_modules-0.2.0-cp314-cp314-linux_x86_64.whl", sha256 = "0d632a8c2f16473b9f51206933af2367a8f6406fe4f444a6c15019926430c9e4" },
+  { file = "world/bsk_modules-0.3.0-cp314-cp314-linux_x86_64.whl", sha256 = "8214ddd411c09dbd6cde019bbb3f8f7639f3fe97d7dd933991d9b4e6d9e72e83" },
 ]
 scene = ["bsk_modules.lidar.Lidar"]
+
+# What the modules report, for [[telemetry.<vehicle>]], and the faults they take.
+[[world.modules]]
+module = "bsk_modules.lidar.Lidar"
+faults = [
+  { fault = "dropout", sets = "lost", help = "sees nothing; scans go on without returns" },
+  { fault = "bias", sets = "rangeBias", unit = "m", help = "adds an offset to every range" },
+  { fault = "noise", sets = "rangeNoiseStd", unit = "m", help = "range noise of this standard deviation, in place of its own" },
+]
+
+[[world.modules]]
+module = "bsk_modules.tracker.LidarTracker"
+
+[world.modules.outputs]
+relOutMsg = { r_DC_H = 3, v_DC_H = 3 }
+statusOutMsg = { deviceStatus = 1 }
+trackOutMsg = { r_TB_N = 3, v_TB_N = 3, covariance = 36, valid = 1, usable = 1, sinceMeasurement = 1, fitQuality = 1, hits = 1, timeTag = 1 }

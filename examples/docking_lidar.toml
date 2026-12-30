@@ -17,7 +17,7 @@
 external_sections = ["events", "objectives", "telemetry", "commands", "ground_model"]
 
 [addons]
-packs = ["bsk-modules@0.2.0"]
+packs = ["bsk-modules@0.3.0"]
 
 [simulation]
 name = "docking: approach, capture, undock and re-dock"
@@ -470,6 +470,37 @@ parent = "chaser"
 payload = "cam"
 capacity_bytes = 67108864
 capacity_files = 512
+
+# --- what the lidar tells the ground -------------------------------------------
+
+# The tracker's estimate of the chaser in the station's Hill frame, and 1 while the
+# approach may steer on it.
+[[telemetry.chaser]]
+name = "rel_nav"
+module = "lidar"
+message = "relOutMsg"
+fields = ["r_DC_H", "v_DC_H"]
+
+[telemetry.chaser.units]
+r_DC_H = "m"
+v_DC_H = "m/s"
+
+[[telemetry.chaser]]
+name = "rel_nav_status"
+module = "lidar"
+message = "statusOutMsg"
+fields = ["deviceStatus"]
+
+# How the last scan went: its returns off the station, how well the shape fits them, and
+# the age of the last scan the estimate took.
+[[telemetry.chaser]]
+name = "track"
+module = "lidar"
+message = "trackOutMsg"
+fields = ["hits", "fitQuality", "sinceMeasurement"]
+
+[telemetry.chaser.units]
+sinceMeasurement = "s"
 
 # --- the joint on the ground ---------------------------------------------------
 
