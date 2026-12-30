@@ -20,6 +20,21 @@ for craft in spacecraft:
 sim.AddModelToTask("tick", scanner)  # after vizInterface
 ```
 
+In an orrery scenario, looking along the carrier's +z axis as a `[[camera]]` does by default.
+orrery sets `endpoint`, `carrier` and the vehicles itself:
+
+```toml
+[[spacecraft.modules]]
+module = "bsk_modules.lidar.Lidar"
+name = "lidar"
+
+[spacecraft.modules.settings]
+sigma_SB = [0.0, -0.41421356237, 0.0]
+r_SB_B = [0.0, 0.0, 0.8]
+```
+
+The carrier blocks no beam that starts within its bounding sphere.
+
 The renderer learns what vehicles look like from `vizInterface`, which needs a camera
 configured to send a scene. Where they are comes with each scan. The renderer needs scryer's
 `SCAN` request, and no GPU for it.

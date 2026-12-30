@@ -16,12 +16,29 @@ pip install dist/*.whl
 SCRYER=../scryer/target/release/scryer SCRYER_ASSETS=../scryer/assets python -m pytest
 ```
 
+## Fly it in orrery
+
+`pack/build.sh` builds the wheel inside orrery's firmware image and writes
+`pack/bsk-modules.zip`, an add-on pack. Install it once, then list it in a scenario:
+
+```sh
+python -m control packs install bsk-modules.zip
+```
+
+```toml
+[addons]
+packs = ["bsk-modules@0.1.0"]
+```
+
+A new build is a new `version`, in `pack/pack.toml` and `pyproject.toml`.
+
 ## Add a module
 
 1. Make `modules/<name>/` with `<name>.h`, `<name>.cpp` and `<name>.i`.
 2. Put any new message in `modules/<name>/messages/<Name>MsgPayload.h`. Message names are shared
    by all modules.
 3. Add `add_basilisk_module(<name>)` to `CMakeLists.txt`, with `LINK_LIBS` for its libraries.
-4. Put its tests in `modules/<name>/tests/` and a line in the table above.
+4. If it looks at the rendered scene, list its class in `scene` in `pack/pack.toml`.
+5. Put its tests in `modules/<name>/tests/` and a line in the table above.
 
 It is then `from bsk_modules import <name>`.
