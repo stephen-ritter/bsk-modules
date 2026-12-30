@@ -50,3 +50,7 @@ A new build is a new `version`, in `pack/pack.toml` and `pyproject.toml`.
 5. Put its tests in `modules/<name>/tests/` and a line in the table above.
 
 It is then `from bsk_modules import <name>`.
+
+## License
+
+MIT — Stephen Ritter. See [`LICENSE`](LICENSE).
