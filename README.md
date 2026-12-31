@@ -32,7 +32,7 @@ packs = ["bsk-modules@0.5.0"]
 ```
 
 [`examples/docking_lidar.toml`](examples/docking_lidar.toml) docks a chaser on what its lidar
-sees. It needs bskforge 0.37.0 or later and the spacecraft models orrery's renderer holds:
+sees. It needs bskforge 0.38.0 or later and the spacecraft models orrery's renderer holds:
 
 ```sh
 python -m control run examples/docking_lidar.toml

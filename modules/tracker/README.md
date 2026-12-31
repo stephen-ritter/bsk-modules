@@ -70,6 +70,10 @@ Give `sigma_SB`, `r_SB_B`, `rangeNoiseStd` and `rangeNoiseRatio` the lidar's own
 `mu` that of the body orbited. `accelNoise` is as much as the target's thrust can accelerate it;
 the default is for a target that only drifts, and refuses scans of one that manoeuvres.
 
-It does not report the target's attitude: the fit finds one, but a box looks the same from
-several sides. A target that touches another object is one object with it. The shape has to be
+The tracker sees the target through the carrier's own navigation. Give `attitudeNoise` the
+jitter of the carrier's attitude from one scan to the next, and `thrustNoise` and `accelNoise`
+the errors of its measured velocity change; left at their defaults beside a worse navigation, it
+refuses good scans. A constant attitude offset needs no allowance: it turns the whole estimate.
+
+A target that touches another object is one object with it. The shape has to be
 the real one: `shapeError` allows for millimetres, not for a missing array.
