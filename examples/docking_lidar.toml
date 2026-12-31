@@ -379,12 +379,30 @@ boxes = [
 r_SB_B = [-0.9, 0.0, 0.6]
 sigma_SB = [0.0, 0.0, 1.0]
 rangeNoiseStd = 0.02
+# What the chaser's navigation gets wrong from one scan to the next, which the tracker allows
+# for: 0.02 deg of attitude, and 0.1 mm/s of velocity change.
+attitudeNoise = 3.6e-4
+accelNoise = 1.0e-4
 # The attitude the station is meant to hold in its Hill frame, +x back along the orbit. The
 # station looks the same after half a turn, so the scans alone cannot tell which end is which.
 sigma_TH = [0.0, 0.0, -0.41421356]
 
 [spacecraft.fsw.estimator]
 type = "simpleNav"
+
+# What the chaser gets wrong about itself: a star tracker mounted 0.2 deg off, slow drift, jitter,
+# and a GNSS fix good to 15 m. Its wheels, its pulses and the tracker all use this navigation.
+# The offset turns the station and the chaser alike, so it mostly cancels.
+[spacecraft.fsw.estimator.errors]
+attitude_offset_deg = [0.12, -0.12, 0.12]
+attitude_drift_deg = 0.05
+attitude_jitter_deg = 0.02
+rate_offset_degps = [0.002, 0.002, -0.002]
+rate_noise_degps = 0.005
+accel_scale = 0.02
+accel_noise_mps = 1.0e-4
+position_drift_m = 15.0
+velocity_drift_mps = 0.01
 
 # The station's attitude as the tracker measures it, turned by the joint's held relative attitude.
 [spacecraft.fsw.guidance]
