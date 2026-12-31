@@ -24,6 +24,10 @@
  *  is split into separate objects; the one the shape fits is the target. A Kalman filter turns
  *  the fitted centers into position and velocity, with gravity's difference between the two
  *  vehicles and the carrier's own accumulated velocity change between scans.
+ *
+ *  A second filter does the same for the target's attitude and body rate. A shape that looks
+ *  the same after a half turn leaves more than one attitude: the first is the one nearest
+ *  ``sigma_TH``, where the target is meant to point, and each later one the nearest to the last.
  */
 class LidarTracker : public SysModel
 {
@@ -50,6 +54,10 @@ public:
     int minHits;               //!< [-] fewest returns to fit the shape to
     double findQuality;        //!< [-] fit quality that starts a track
     double keepQuality;        //!< [-] fit quality that a track's scans need
+    Eigen::Vector3d sigma_TH;  //!< [-] attitude the target is meant to hold in its Hill frame
+    double spinNoise;          //!< [rad/s^2] unmodelled change of its rate, steady over a second
+    double settledAngle;       //!< [rad] attitude uncertainty under which it is usable
+    double settledSpin;        //!< [rad/s] rate uncertainty under which it is usable
     double maxCoast;           //!< [s] age at which an estimate is no longer usable
     double dropAfter;          //!< [s] age at which an estimate is forgotten
     double settledSpeed;       //!< [m/s] velocity uncertainty under which it is usable
@@ -61,6 +69,8 @@ public:
     Message<TargetTrackMsgPayload> trackOutMsg;  //!< the estimate, inertial axes
     Message<HillRelStateMsgPayload> relOutMsg;   //!< carrier about target, target's Hill frame
     Message<DeviceStatusMsgPayload> statusOutMsg; //!< on while the estimate is usable
+    Message<NavAttMsgPayload> attOutMsg;         //!< the target's attitude and body rate
+    Message<DeviceStatusMsgPayload> attStatusOutMsg; //!< on while those are usable
 
     BSKLogger bskLogger; //!< Basilisk's logger
 
@@ -77,7 +87,10 @@ private:
                      const Eigen::Matrix3d& dcm_NS, double scanTime, int& hits) const;
     ShapePose hold(const std::vector<Beam>& beams, const Eigen::Vector3d& expected_S,
                    const Eigen::Matrix3d& dcm_NS, double scanTime) const;
-    ShapePose find(const std::vector<Beam>& beams, int& hits) const;
+    ShapePose find(const std::vector<Beam>& beams, const Eigen::Matrix3d& meant_ST,
+                   int& hits) const;
+    void turn(const ShapePose& pose, const Eigen::Matrix3d& dcm_NS, double late,
+              double measured);
     void write(uint64_t CurrentSimNanos, const NavTransMsgPayload& own);
 
     TargetShape shape;
@@ -87,6 +100,15 @@ private:
     Eigen::Matrix3d dcm_NT = Eigen::Matrix3d::Identity();
     Eigen::Vector3d spin_N = Eigen::Vector3d::Zero();
     double attitudeTime = 0.0;
+    std::vector<Eigen::Matrix3d> alike;                        //!< the shape's look-alikes
+    Eigen::Matrix3d meant_NT = Eigen::Matrix3d::Identity();    //!< where it is meant to point
+    bool turning = false;                                      //!< whether an attitude is held
+    Eigen::Matrix3d held_NT = Eigen::Matrix3d::Identity();
+    Eigen::Vector3d rate_N = Eigen::Vector3d::Zero();
+    Matrix6d turnCovariance = Matrix6d::Zero();                //!< of a small turn, then the rate
+    double turnedTime = 0.0;
+    int turnRefused = 0;
+    int followed = 0; //!< scans since the target was found
     double measuredTime = 0.0;
     double quality = 0.0;
     size_t columns = 0; //!< beams to a row of the last scan, 0 for no grid

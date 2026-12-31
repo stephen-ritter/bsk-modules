@@ -265,7 +265,11 @@ ShapePose ShapeFit::refine(const ShapePose& start) const
     gather(pose, tight, push);
     const double spread = std::max(1.0, error / std::max(weights, 1.0));
     const Matrix6d known = normal / spread + weak;
-    pose.covariance = known.inverse().topLeftCorner<3, 3>();
+    const Matrix6d unsure = known.inverse();
+    pose.covariance = unsure.topLeftCorner<3, 3>();
+    // Edges along the beam grid limit the attitude as they do the center.
+    pose.turnCovariance = unsure.bottomRightCorner<3, 3>() +
+                          std::pow(across / radius, 2) * Eigen::Matrix3d::Identity();
     // A straight edge along the beam grid falls between the same two columns all its length, so
     // its many beams place it no better than one does.
     const Eigen::Vector3d line = pose.center.normalized();
@@ -298,6 +302,35 @@ Eigen::Vector3d ShapeFit::placed(const Eigen::Matrix3d& dcm_ST) const
     return center;
 }
 
+ShapePose ShapeFit::settle(const ShapePose& pose) const
+{
+    constexpr double PLAIN = 0.985;
+    constexpr double ASIDE = 0.06; // [rad]
+    ShapePose best = pose;
+    for (int axis = 0; axis < 3 && best.quality < PLAIN; axis++) {
+        for (const double by : {ASIDE, -ASIDE}) {
+            ShapePose start = pose;
+            start.dcm_ST = pose.dcm_ST * turned(by * Eigen::Vector3d::Unit(axis));
+            const ShapePose tried = this->refine(start);
+            if (tried.quality > best.quality) {
+                best = tried;
+            }
+        }
+    }
+    return best;
+}
+
+ShapePose ShapeFit::from(const Eigen::Matrix3d& dcm_ST) const
+{
+    ShapePose start;
+    if (this->returns.empty()) {
+        return start;
+    }
+    start.dcm_ST = dcm_ST;
+    start.center = this->placed(dcm_ST);
+    return this->settle(this->refine(start));
+}
+
 ShapePose ShapeFit::search() const
 {
     ShapePose best;
@@ -318,5 +351,5 @@ ShapePose ShapeFit::search() const
             best = tried;
         }
     }
-    return best;
+    return this->settle(best);
 }

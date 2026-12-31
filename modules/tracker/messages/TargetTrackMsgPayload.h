@@ -10,6 +10,8 @@ typedef struct
     double r_TB_N[3];        //!< [m] target relative to carrier, inertial axes
     double v_TB_N[3];        //!< [m/s] its inertial rate of change
     double covariance[36];   //!< [m, m/s] covariance of position and velocity, row by row
+    double angleSigma;       //!< [rad] uncertainty of the target's attitude about its worst axis
+    double rateSigma;        //!< [rad/s] uncertainty of its body rate about its worst axis
     double sinceMeasurement; //!< [s] age of the last scan the estimate took
     double fitQuality;       //!< [-] share of the last scan's beams the fitted shape explains
     int hits;                //!< [-] beams of the last scan taken for the target

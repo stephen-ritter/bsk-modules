@@ -12,10 +12,14 @@ namespace {
 
 /*! Consecutive good fits away from the estimate that start it over. */
 constexpr int REFUSED_MOST = 3;
+/*! Scans from one search for a better fit nearby to the next. */
+constexpr int SETTLE_EVERY = 10;
 /*! Squared distance, in standard deviations, past which a measurement is refused. */
 constexpr double REFUSE_PAST = 25.0;
 /*! [m/s] speed uncertainty of a first measurement. */
 constexpr double FIRST_SPEED = 0.5;
+/*! [rad/s] body rate uncertainty of a first attitude. */
+constexpr double FIRST_SPIN = 0.02;
 
 Eigen::Vector3d vector(const double (&values)[3])
 {
@@ -53,6 +57,10 @@ LidarTracker::LidarTracker()
     minHits(12),
     findQuality(0.7),
     keepQuality(0.5),
+    sigma_TH(Eigen::Vector3d::Zero()),
+    spinNoise(1.0e-5),
+    settledAngle(0.01),
+    settledSpin(3.0e-4),
     maxCoast(30.0),
     dropAfter(300.0),
     settledSpeed(0.01)
@@ -78,6 +86,7 @@ void LidarTracker::Reset(uint64_t CurrentSimNanos)
         }
         this->shape.addBox(center, size);
     }
+    this->alike = this->shape.lookAlikes(this->shapeError);
     this->forget();
     this->lastScan = -1.0;
     this->lastNanos = CurrentSimNanos;
@@ -94,6 +103,12 @@ void LidarTracker::forget()
     this->state.setZero();
     this->covariance.setZero();
     this->spin_N.setZero();
+    this->turning = false;
+    this->held_NT.setIdentity();
+    this->rate_N.setZero();
+    this->turnCovariance.setZero();
+    this->turnRefused = 0;
+    this->followed = 0;
     this->quality = 0.0;
     this->lastHits = 0;
     this->refused = 0;
@@ -113,8 +128,27 @@ void LidarTracker::UpdateState(uint64_t CurrentSimNanos)
     const Eigen::Vector3d gained_N = dcm_NB * (gain_B - this->lastGain_B);
     this->lastGain_B = gain_B;
 
+    // The two vehicles are near enough to share a Hill frame.
+    const Eigen::Vector3d up = vector(own.r_BN_N);
+    const Eigen::Vector3d across = up.cross(vector(own.v_BN_N));
+    if (across.norm() > 0.0) {
+        Eigen::Matrix3d dcm_NH;
+        dcm_NH << up.normalized(), across.cross(up).normalized(), across.normalized();
+        this->meant_NT = dcm_NH * Eigen::MRPd(this->sigma_TH).toRotationMatrix();
+    }
+
     if (this->tracking && seconds > 0.0) {
         this->carry(seconds, gained_N, vector(own.r_BN_N));
+    }
+    if (this->turning && seconds > 0.0) {
+        this->held_NT = turned(this->rate_N * seconds) * this->held_NT;
+        Matrix6d move = Matrix6d::Identity();
+        move.topRightCorner<3, 3>() = seconds * Eigen::Matrix3d::Identity();
+        Eigen::Matrix<double, 6, 3> drift;
+        drift << 0.5 * seconds * seconds * Eigen::Matrix3d::Identity(),
+          seconds * Eigen::Matrix3d::Identity();
+        this->turnCovariance = move * this->turnCovariance * move.transpose() +
+                               drift * drift.transpose() * (std::pow(this->spinNoise, 2) / seconds);
     }
     if (this->tracking && now - this->measuredTime > this->dropAfter) {
         this->forget();
@@ -264,7 +298,8 @@ ShapePose LidarTracker::follow(const std::vector<Beam>& beams, const Eigen::Vect
     return best;
 }
 
-/*! Fit the shape to the marked returns from the last attitude, turned on by its spin or not. */
+/*! Fit the shape to the marked returns from the filtered attitude, and where that does not
+ *  hold, from the last fitted one, turned on by its spin or not. */
 ShapePose LidarTracker::hold(const std::vector<Beam>& beams, const Eigen::Vector3d& expected_S,
                              const Eigen::Matrix3d& dcm_NS, double scanTime) const
 {
@@ -274,6 +309,16 @@ ShapePose LidarTracker::hold(const std::vector<Beam>& beams, const Eigen::Vector
     }
     const double noise = std::hypot(this->rangeNoiseStd, this->rangeNoiseRatio * expected_S.norm());
     const ShapeFit fit(this->shape, beams, this->columns, noise);
+    if (this->turning) {
+        const double late = static_cast<double>(this->lastNanos) * NANO2SEC - scanTime;
+        ShapePose start;
+        start.center = expected_S;
+        start.dcm_ST = dcm_NS.transpose() * turned(-late * this->rate_N) * this->held_NT;
+        best = fit.refine(start);
+        if (best.quality >= this->findQuality) {
+            return this->followed % SETTLE_EVERY == 0 ? fit.settle(best) : best;
+        }
+    }
     const Eigen::Vector3d turn = this->spin_N * (scanTime - this->attitudeTime);
     for (const Eigen::Vector3d& by : {turn, Eigen::Vector3d(Eigen::Vector3d::Zero())}) {
         ShapePose start;
@@ -291,13 +336,16 @@ ShapePose LidarTracker::hold(const std::vector<Beam>& beams, const Eigen::Vector
         const ShapePose searched = fit.search();
         best = searched.quality > best.quality ? searched : best;
     }
-    return best;
+    // A fit starts from the last one, so a scan now and then shows whether another is better.
+    return this->followed % SETTLE_EVERY == 0 ? fit.settle(best) : best;
 }
 
 /*! Try the shape on each object of the scan; the best fit is the target. */
-ShapePose LidarTracker::find(const std::vector<Beam>& beams, int& hits) const
+ShapePose LidarTracker::find(const std::vector<Beam>& beams, const Eigen::Matrix3d& meant_ST,
+                             int& hits) const
 {
     constexpr size_t TRIED = 5;
+    constexpr double ALIKE = 0.05;
     ShapePose best;
     hits = 0;
     const auto groups = this->objects(beams);
@@ -311,7 +359,11 @@ ShapePose LidarTracker::find(const std::vector<Beam>& beams, int& hits) const
         }
         const double noise =
           std::hypot(this->rangeNoiseStd, this->rangeNoiseRatio * alone[groups[k][0]].range);
-        const ShapePose tried = ShapeFit(this->shape, alone, this->columns, noise).search();
+        const ShapeFit fit(this->shape, alone, this->columns, noise);
+        const ShapePose searched = fit.search();
+        // From afar other attitudes fit about as well as the one it is meant to hold.
+        const ShapePose meant = fit.from(meant_ST);
+        const ShapePose& tried = meant.quality > searched.quality - ALIKE ? meant : searched;
         if (tried.quality > best.quality) {
             best = tried;
             hits = static_cast<int>(groups[k].size());
@@ -344,12 +396,14 @@ void LidarTracker::take(const LidarScanMsgPayload& scan, const NavAttMsgPayload&
     int hits = 0;
     bool elsewhere = false; // the shape fits only away from the estimate
     if (this->tracking) {
+        this->followed++;
         const Eigen::Vector3d r_TB_N = this->state.head<3>() - late * this->state.tail<3>();
         pose = this->follow(beams, dcm_NS.transpose() * (r_TB_N - r_SB_N), dcm_NS, scan.scanTime,
                             hits);
         if (pose.quality < this->keepQuality) {
             int found = 0;
-            const ShapePose other = this->find(beams, found);
+            const ShapePose other =
+              this->find(beams, dcm_NS.transpose() * this->meant_NT, found);
             if (other.quality >= this->findQuality) {
                 pose = other;
                 hits = found;
@@ -357,7 +411,7 @@ void LidarTracker::take(const LidarScanMsgPayload& scan, const NavAttMsgPayload&
             }
         }
     } else {
-        pose = this->find(beams, hits);
+        pose = this->find(beams, dcm_NS.transpose() * this->meant_NT, hits);
     }
     this->quality = pose.quality;
     this->lastHits = hits;
@@ -416,8 +470,66 @@ void LidarTracker::take(const LidarScanMsgPayload& scan, const NavAttMsgPayload&
         this->lastHits = hits;
     }
     this->refused = 0;
+    this->turn(pose, dcm_NS, late, scan.scanTime);
     this->dcm_NT = dcm_NT_new;
     this->attitudeTime = this->measuredTime = scan.scanTime;
+}
+
+/*! Take the attitude of a fitted pose into the attitude filter. */
+void LidarTracker::turn(const ShapePose& pose, const Eigen::Matrix3d& dcm_NS, double late,
+                        double measured)
+{
+    const Eigen::Matrix3d noise =
+      dcm_NS * pose.turnCovariance * dcm_NS.transpose() +
+      std::pow(this->attitudeNoise, 2) * Eigen::Matrix3d::Identity();
+    const Eigen::Matrix3d expected =
+      this->turning ? turned(-late * this->rate_N) * this->held_NT : this->meant_NT;
+    Eigen::Vector3d off = Eigen::Vector3d::Constant(2.0 * M_PI);
+    Eigen::Matrix3d nearest = expected;
+    for (const auto& other : this->alike) {
+        const Eigen::Matrix3d seen = dcm_NS * pose.dcm_ST * other;
+        const Eigen::AngleAxisd by(Eigen::Matrix3d(seen * expected.transpose()));
+        if (by.angle() < off.norm()) {
+            off = by.angle() * by.axis();
+            nearest = seen;
+        }
+    }
+    if (this->turning) {
+        Eigen::Matrix<double, 3, 6> seen;
+        seen << Eigen::Matrix3d::Identity(), -late * Eigen::Matrix3d::Identity();
+        const Eigen::Matrix3d total = seen * this->turnCovariance * seen.transpose() + noise;
+        const double fixed = std::pow(this->shapeError / this->shape.radius(), 2);
+        const Eigen::Matrix3d allowed = total + fixed * Eigen::Matrix3d::Identity();
+        if (off.dot(allowed.ldlt().solve(off)) > REFUSE_PAST) {
+            if (++this->turnRefused < REFUSED_MOST) {
+                return;
+            }
+            this->turning = false;
+        } else {
+            const Eigen::Matrix<double, 6, 3> gain =
+              total.ldlt().solve(seen * this->turnCovariance).transpose();
+            const Vector6d change = gain * off;
+            this->held_NT = turned(change.head<3>()) * this->held_NT;
+            this->rate_N += change.tail<3>();
+            const Matrix6d kept = Matrix6d::Identity() - gain * seen;
+            this->turnCovariance =
+              kept * this->turnCovariance * kept.transpose() + gain * noise * gain.transpose();
+        }
+    }
+    if (!this->turning) {
+        this->turning = true;
+        this->held_NT = nearest;
+        this->rate_N.setZero();
+        Matrix6d since = Matrix6d::Identity();
+        since.topRightCorner<3, 3>() = late * Eigen::Matrix3d::Identity();
+        this->turnCovariance.setZero();
+        this->turnCovariance.topLeftCorner<3, 3>() = noise;
+        this->turnCovariance.bottomRightCorner<3, 3>() =
+          FIRST_SPIN * FIRST_SPIN * Eigen::Matrix3d::Identity();
+        this->turnCovariance = since * this->turnCovariance * since.transpose();
+    }
+    this->turnRefused = 0;
+    this->turnedTime = measured;
 }
 
 void LidarTracker::write(uint64_t CurrentSimNanos, const NavTransMsgPayload& own)
@@ -443,6 +555,15 @@ void LidarTracker::write(uint64_t CurrentSimNanos, const NavTransMsgPayload& own
               this->tracking && row == column && row < 3 ? std::pow(this->shapeError, 2) : 0.0;
             track.covariance[6 * row + column] = this->covariance(row, column) + fixed;
         }
+    }
+    const auto worst = [](const Eigen::Matrix3d& of) {
+        const Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> axes(of, Eigen::EigenvaluesOnly);
+        return axes.eigenvalues()[2];
+    };
+    if (this->turning) {
+        const double fixed = std::pow(this->shapeError / this->shape.radius(), 2);
+        track.angleSigma = std::sqrt(worst(this->turnCovariance.topLeftCorner<3, 3>()) + fixed);
+        track.rateSigma = std::sqrt(worst(this->turnCovariance.bottomRightCorner<3, 3>()));
     }
     track.sinceMeasurement = age;
     track.fitQuality = this->quality;
@@ -472,4 +593,19 @@ void LidarTracker::write(uint64_t CurrentSimNanos, const NavTransMsgPayload& own
     DeviceStatusMsgPayload status = this->statusOutMsg.zeroMsgPayload;
     status.deviceStatus = usable ? On : Off;
     this->statusOutMsg.write(&status, this->moduleID, CurrentSimNanos);
+
+    NavAttMsgPayload pointing = this->attOutMsg.zeroMsgPayload;
+    if (this->turning) {
+        pointing.timeTag = now;
+        eigenMRPd2CArray(eigenC2MRP(this->held_NT.transpose()), pointing.sigma_BN);
+        eigenVector3d2CArray(this->held_NT.transpose() * this->rate_N, pointing.omega_BN_B);
+    }
+    this->attOutMsg.write(&pointing, this->moduleID, CurrentSimNanos);
+    status.deviceStatus = this->turning && this->turnRefused < 2 &&
+                              now - this->turnedTime <= this->maxCoast &&
+                              track.angleSigma <= this->settledAngle &&
+                              track.rateSigma <= this->settledSpin
+                            ? On
+                            : Off;
+    this->attStatusOutMsg.write(&status, this->moduleID, CurrentSimNanos);
 }

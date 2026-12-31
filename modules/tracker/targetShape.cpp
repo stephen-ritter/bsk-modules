@@ -145,3 +145,33 @@ TargetShape::Passage TargetShape::passage(const Eigen::Vector3d& origin,
     }
     return deepest;
 }
+
+std::vector<Eigen::Matrix3d> TargetShape::lookAlikes(double tolerance) const
+{
+    std::vector<Eigen::Matrix3d> found{Eigen::Matrix3d::Identity()};
+    const Eigen::Matrix3d axes = Eigen::Matrix3d::Identity();
+    for (int x = 0; x < 3; x++) {
+        for (int y = 0; y < 3; y++) {
+            for (int signs = 0; x != y && signs < 4; signs++) {
+                Eigen::Matrix3d turn;
+                turn.col(0) = (signs & 1 ? -1.0 : 1.0) * axes.col(x);
+                turn.col(1) = (signs & 2 ? -1.0 : 1.0) * axes.col(y);
+                turn.col(2) = turn.col(0).cross(turn.col(1));
+                const bool same = std::all_of(
+                  this->boxes.begin(), this->boxes.end(), [&](const Box& box) {
+                      const Eigen::Vector3d center = turn * box.center;
+                      const Eigen::Vector3d half = (turn * box.half).cwiseAbs();
+                      return std::any_of(
+                        this->boxes.begin(), this->boxes.end(), [&](const Box& other) {
+                            return (other.center - center).norm() <= tolerance &&
+                                   (other.half - half).norm() <= tolerance;
+                        });
+                  });
+                if (same && !turn.isIdentity()) {
+                    found.push_back(turn);
+                }
+            }
+        }
+    }
+    return found;
+}

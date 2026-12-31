@@ -21,6 +21,7 @@ struct ShapePose
     Eigen::Vector3d center = Eigen::Vector3d::Zero();
     Eigen::Matrix3d dcm_ST = Eigen::Matrix3d::Identity();
     Eigen::Matrix3d covariance = Eigen::Matrix3d::Zero(); //!< [m^2] of the center
+    Eigen::Matrix3d turnCovariance = Eigen::Matrix3d::Zero(); //!< [rad^2] of the attitude
     double quality = 0.0; //!< share of the beams at or on the target the pose explains
 };
 
@@ -41,6 +42,12 @@ public:
 
     /*! Improve a pose that is within about a quarter turn of the truth. */
     ShapePose refine(const ShapePose& start) const;
+
+    /*! Improve a pose further, past an attitude a few degrees off that fits nearly as well. */
+    ShapePose settle(const ShapePose& pose) const;
+
+    /*! Find the pose from an attitude alone. */
+    ShapePose from(const Eigen::Matrix3d& dcm_ST) const;
 
     /*! Find the pose with no attitude to start from. */
     ShapePose search() const;

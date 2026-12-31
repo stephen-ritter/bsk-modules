@@ -11,6 +11,15 @@ It reads the scan and the carrier's own navigation, and never the target's true 
 
 Three scans running that show the shape clearly somewhere else start the estimate over there.
 
+- `attOutMsg`: the target's attitude and body rate, as Basilisk's navigation message.
+- `attStatusOutMsg`: on while those are fit to use. They settle nearer in than the position:
+  with a beam every 0.16 degrees, about 45 m from a 2 m spacecraft.
+
+A shape that looks the same after half a turn cannot tell its ends apart. The first attitude is
+the one nearest `sigma_TH`, the attitude the target is meant to hold in its Hill frame, and each
+later one is the nearest to the last. A target more than a quarter turn from `sigma_TH` is taken
+for the look-alike nearer to it.
+
 How it works:
 
 1. A scan's returns are split into objects with at least `objectGap` between them.
@@ -20,6 +29,7 @@ How it works:
    between beams that met the target and neighbours that did not.
 4. A Kalman filter turns centers into position and velocity. Between scans it uses gravity's
    difference between the two vehicles and the carrier's own thrust.
+5. A second one turns fitted attitudes into attitude and body rate.
 
 ```python
 from bsk_modules import tracker
